@@ -1,0 +1,67 @@
+import json, re, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+from datetime import datetime, timezone, timedelta
+
+# Muốn đổi chủ đề: sửa từ khóa ở đây. Số cuối = lấy tin trong bao nhiêu ngày.
+TOPICS = {
+ "Trụ sạc, xe điện": [
+  ("Chính sách, tiêu chuẩn", '"trạm sạc" (quy chuẩn OR tiêu chuẩn OR nghị định OR thông tư)', 7),
+  ("Công nghệ sạc", '"sạc nhanh" xe điện OR OCPP', 7),
+  ("Thị trường, trạm sạc", '"trạm sạc" OR "ô tô điện" VinFast OR V-Green', 2),
+  ("Thế giới", '"EV charging" OR "electric vehicle"', 1)],
+ "Tài chính": [
+  ("Giá vàng", '"giá vàng"', 1),
+  ("Bất động sản", '"bất động sản"', 1)],
+ "Công nghệ, giải trí": [
+  ("AI", '"trí tuệ nhân tạo" OR ChatGPT OR Claude OR Gemini', 1),
+  ("Công nghệ mới", 'công nghệ mới ra mắt', 1),
+  ("Giải trí", 'giải trí showbiz phim nhạc', 1)],
+}
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    return urllib.request.urlopen(req, timeout=30).read()
+
+def news(q, days, en=False):
+    loc = "hl=en-US&gl=US&ceid=US:en" if en else "hl=vi&gl=VN&ceid=VN:vi"
+    xml = get(f"https://news.google.com/rss/search?q={urllib.parse.quote(f'{q} when:{days}d')}&{loc}")
+    out, seen = [], []
+    for it in ET.fromstring(xml).iter("item"):
+        src = it.findtext("source", "")
+        title = it.findtext("title", "").removesuffix(" - " + src)
+        words = set(re.findall(r"\w+", title.lower()))
+        if any(len(words & s) > 0.6 * len(words) for s in seen):
+            continue  # bỏ tin trùng
+        seen.append(words)
+        out.append({"t": title, "u": it.findtext("link"), "s": src, "d": it.findtext("pubDate")})
+        if len(out) == 5: break
+    return out
+
+def gold():
+    raw = json.loads(get("http://api.btmc.vn/api/BTMCAPI/getpricebtmc?key=3kd8ub1llcg9t45hnoh8hmn7t5kc2v"))
+    rows = {}
+    for x in raw["DataList"]["Data"]:
+        i = x["@row"]
+        name, time = x[f"@n_{i}"], x[f"@d_{i}"]
+        key = datetime.strptime(time, "%d/%m/%Y %H:%M")
+        if ("SJC" in name or "NHẪN" in name.upper()) and (name not in rows or key > rows[name][0]):
+            rows[name] = (key, {"n": name, "mua": int(x[f"@pb_{i}"]) * 10, "ban": int(x[f"@ps_{i}"]) * 10})
+    return [r[1] for r in rows.values()][:4]
+
+def world():
+    usd = json.loads(get("https://api.gold-api.com/price/XAU"))["price"]
+    rate = json.loads(get("https://open.er-api.com/v6/latest/USD"))["rates"]["VND"]
+    return {"usd": usd, "vnd": round(usd * rate * 37.5 / 31.1035)}  # quy đổi ra 1 lượng
+
+def safe(f, *a):
+    try: return f(*a)
+    except Exception as e:
+        print("Lỗi:", f.__name__, e); return None
+
+if __name__ == "__main__":
+    data = {"time": datetime.now(timezone(timedelta(hours=7))).strftime("%H:%M %d/%m/%Y"),
+            "gold": safe(gold), "world": safe(world),
+            "topics": {k: [{"name": n, "items": safe(news, q, d, n == "Thế giới") or []} for n, q, d in v]
+                       for k, v in TOPICS.items()}}
+    if not any(s["items"] for v in data["topics"].values() for s in v):
+        raise SystemExit("Không lấy được tin nào, giữ bản cũ")
+    json.dump(data, open("data.json", "w"), ensure_ascii=False)

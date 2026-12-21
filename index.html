@@ -1,0 +1,43 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tin nóng mỗi ngày</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f7f6;--fg:#10272b;--mute:#587075;--line:#cfdcda;--acc:#00796b;--gold:#ffd45c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1e21;--fg:#e6f0ee;--mute:#93abae;--line:#264247;--acc:#4fd1bd;--gold:#5c4a12}}
+body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--fg);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(84px + env(safe-area-inset-bottom))}
+h1{font-size:28px;font-weight:800;margin:20px 0 0}h2{font-size:18px;color:var(--acc);margin:28px 0 0}
+small{color:var(--mute);display:block}a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
+.g{background:var(--gold);border-radius:12px;padding:12px;margin-top:20px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;padding:5px 0 5px 8px}td:first-child,th:first-child{text-align:left;padding-left:0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+button{flex:1;border:0;background:none;color:var(--mute);font:600 13px "Be Vietnam Pro",sans-serif;padding:18px 4px}
+button[aria-current=true]{color:var(--acc);box-shadow:inset 0 3px var(--acc)}
+</style></head><body>
+<h1>Tin nóng hôm nay</h1><small id="time">Đang tải…</small><main id="main"></main><nav id="nav"></nav>
+<script>
+const $=id=>document.getElementById(id), n=v=>v.toLocaleString('vi-VN');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let D, tab;
+function show(k){
+  tab=k; let h='';
+  if(k==='Tài chính'){
+    h='<div class="g"><b>Giá vàng (đồng/lượng)</b>';
+    h+=D.gold?.length?'<table><tr><th>Loại</th><th>Mua</th><th>Bán</th></tr>'+D.gold.map(g=>`<tr><td>${esc(g.n)}</td><td>${n(g.mua)}</td><td>${n(g.ban)}</td></tr>`).join('')+'</table>':'<p>Chưa lấy được giá trong nước.</p>';
+    if(D.world) h+=`<p>Thế giới: <b>${n(D.world.usd)} USD/ounce</b>, quy đổi khoảng ${n(D.world.vnd)} đồng/lượng (chưa thuế, phí)</p>`;
+    h+='</div>';
+  }
+  for(const s of D.topics[k]) h+=`<h2>${s.name}</h2>`+(s.items.map(i=>`<a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}<small>${esc(i.s)}, ${new Date(i.d).toLocaleDateString('vi-VN')}</small></a>`).join('')||'<p>Chưa có tin mới.</p>');
+  $('main').innerHTML=h; scrollTo(0,0);
+  for(const b of $('nav').children) b.setAttribute('aria-current',b.textContent===k);
+}
+function load(){fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+  D=d; $('time').textContent='Cập nhật lúc '+d.time;
+  $('nav').innerHTML=Object.keys(d.topics).map(k=>`<button>${k}</button>`).join('');
+  show(tab||Object.keys(d.topics)[0]);
+}).catch(()=>$('time').textContent='Không tải được tin. Kiểm tra mạng rồi mở lại.')}
+$('nav').onclick=e=>e.target.tagName==='BUTTON'&&show(e.target.textContent);
+document.onvisibilitychange=()=>document.hidden||load();
+load();
+</script></body></html>
