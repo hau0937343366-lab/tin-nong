@@ -1,6 +1,6 @@
 name: Cap nhat tin
 on:
-  schedule: [{cron: "0 23 * * *"}]   # 06:00 giờ Việt Nam
+  schedule: [{cron: "0 23,5,11 * * *"}]   # 6h, 12h, 18h giờ Việt Nam
   workflow_dispatch:
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 build.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - run: mkdir site && cp index.html data.json manifest.json icon.png site/
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}
