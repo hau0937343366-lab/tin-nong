@@ -1,0 +1,17 @@
+name: Cap nhat tin
+on:
+  schedule: [{cron: "0 23 * * *"}]   # 06:00 giờ Việt Nam
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: read, pages: write, id-token: write}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build.py
+      - run: mkdir site && cp index.html data.json manifest.json icon.png site/
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - uses: actions/deploy-pages@v4
