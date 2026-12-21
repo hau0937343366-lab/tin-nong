@@ -1,4 +1,4 @@
-import json, re, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+import json, os, re, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
 # Muốn đổi chủ đề: sửa từ khóa ở đây. Số cuối = lấy tin trong bao nhiêu ngày.
@@ -52,6 +52,20 @@ def world():
     rate = json.loads(get("https://open.er-api.com/v6/latest/USD"))["rates"]["VND"]
     return {"usd": usd, "vnd": round(usd * rate * 37.5 / 31.1035)}  # quy đổi ra 1 lượng
 
+def ai(topics):
+    secs = [s for v in topics.values() for s in v if s["items"]]
+    prompt = ("Dựa CHỈ vào các tiêu đề tin dưới đây, mỗi mục viết 2 câu tiếng Việt ngắn, dễ hiểu, nêu điểm nổi bật. "
+              "Không thêm chi tiết hay số liệu không có trong tiêu đề. Trả về JSON {tên mục: tóm tắt}.\n"
+              + json.dumps({s["name"]: [i["t"] for i in s["items"]] for s in secs}, ensure_ascii=False))
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json"}}).encode(),
+        {"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    res = json.loads(urllib.request.urlopen(req, timeout=60).read())
+    out = json.loads(res["candidates"][0]["content"]["parts"][0]["text"])
+    for s in secs: s["sum"] = out.get(s["name"], "")
+
 def safe(f, *a):
     try: return f(*a)
     except Exception as e:
@@ -64,4 +78,5 @@ if __name__ == "__main__":
                        for k, v in TOPICS.items()}}
     if not any(s["items"] for v in data["topics"].values() for s in v):
         raise SystemExit("Không lấy được tin nào, giữ bản cũ")
+    safe(ai, data["topics"])
     json.dump(data, open("data.json", "w"), ensure_ascii=False)
