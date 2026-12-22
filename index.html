@@ -1,53 +1,89 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0b63ce">
 <title>Tin nóng mỗi ngày</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{color-scheme:light}
-body{margin:0 auto;max-width:640px;background:#fff;color:#1b1f24;font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 18px calc(88px + env(safe-area-inset-bottom))}
+:root{--bg:#fff;--fg:#1b1f24;--mute:#69737d;--line:#e8eaed;--chip:#f0f2f5;--box:#eef5ff;--acc:#0b63ce;--up:#12805c;--down:#c62828;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12161a;--fg:#e8ecef;--mute:#98a3ad;--line:#272e35;--chip:#232a31;--box:#18283d;--acc:#6aa8ff;--up:#4cc79b;--down:#ff8a80}}
+body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 18px calc(88px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0 8px}
-h1{font-size:22px;margin:0}small{display:block;color:#69737d;font-size:13px}
-button{font:inherit;border:0;background:none;color:#4b5560;cursor:pointer}
-#reload{background:#0b63ce;color:#fff;border-radius:20px;padding:8px 14px;font-size:14px;white-space:nowrap}
-#chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
-#chips button{background:#f0f2f5;border-radius:18px;padding:6px 14px;font-size:14px;white-space:nowrap}
-#chips button[aria-current=true]{background:#1b1f24;color:#fff}
-.sum{background:#eef5ff;border-radius:12px;padding:12px 14px;margin:8px 0}
-a{display:block;color:inherit;text-decoration:none;padding:14px 0;border-bottom:1px solid #e8eaed}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;padding:6px 0 6px 6px}td:first-child,th:first-child{text-align:left;padding-left:0}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e8eaed;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;padding:18px 4px;font-size:14px}nav button[aria-current=true]{color:#0b63ce;font-weight:700}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:22px 0 6px;color:var(--mute)}small{color:var(--mute);font-size:13px}
+button{font:inherit;border:0;background:none;color:var(--mute);cursor:pointer}
+#reload{background:var(--acc);color:var(--bg);border-radius:20px;padding:8px 14px;font-size:14px;white-space:nowrap}
+.row{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.row>*{white-space:nowrap}
+#chips button{background:var(--chip);border-radius:18px;padding:6px 14px;font-size:14px}
+#chips button[aria-current=true]{background:var(--fg);color:var(--bg)}
+.kw span{font-size:13px;color:var(--acc);background:var(--box);border-radius:12px;padding:2px 10px}
+.box{background:var(--box);border-radius:14px;padding:14px;margin:10px 0}
+.c{display:flex;gap:12px;color:inherit;text-decoration:none;padding:14px 0;border-bottom:1px solid var(--line)}
+.c.r{opacity:.5}.c .tx{flex:1;min-width:0}.c img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none}
+.t{font-weight:700}ul{margin:6px 0 4px;padding-left:18px;font-size:15px}li{margin:2px 0}
+.f{display:inline-block;font-size:12px;background:var(--chip);border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0}
+.b{color:var(--acc);font-weight:700}
+.gold{display:flex;justify-content:space-between;align-items:center;gap:10px}.gold b{font-size:22px}
+.up{color:var(--up)}.down{color:var(--down)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}td,th{text-align:right;padding:6px 0 6px 6px}td:first-child,th:first-child{text-align:left;padding-left:0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:18px 4px;font-size:14px}nav button[aria-current=true]{color:var(--acc);font-weight:700}
 </style></head><body>
 <header><div><h1>Tin nóng</h1><small id="time">Đang tải…</small></div><button id="reload">Tải tin mới</button></header>
-<div id="chips"></div><main id="main"></main><nav id="nav"></nav>
+<div id="chips" class="row"></div><main id="main"></main><nav id="nav"></nav>
 <script>
 const $=id=>document.getElementById(id), n=v=>v.toLocaleString('vi-VN');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const bold=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<span class="b">$1</span>');
 const short={'Trụ sạc, xe điện':'Xe điện','Công nghệ, giải trí':'Công nghệ'};
-let D, tab, sec=0;
+let D, view='home', sec=0, read=new Set();
+try{read=new Set(JSON.parse(localStorage.read||'[]'))}catch(e){}
+function ago(iso){const m=(Date.now()-new Date(iso))/6e4;
+  return m<60?Math.max(1,Math.round(m))+' phút trước':m<1440?Math.round(m/60)+' giờ trước':m<10080?Math.round(m/1440)+' ngày trước':new Date(iso).toLocaleDateString('vi-VN')}
 const btns=(list,cur)=>list.map((t,i)=>`<button data-i="${i}" aria-current="${i===cur}">${esc(t)}</button>`).join('');
+function goldCard(){
+  const h=(D.hist||[]), last=h[h.length-1]; if(!last) return '';
+  const prev=h[h.length-2], d=prev?last.v-prev.v:null, pts=h.slice(-14);
+  let svg='';
+  if(pts.length>1){const lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v))||1,r=hi-lo||1;
+    svg='<svg width="100" height="32" viewBox="0 0 100 32"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+pts.map((p,i)=>(i*100/(pts.length-1)).toFixed(1)+','+(28-(p.v-lo)/r*24).toFixed(1)).join(' ')+'"/></svg>'}
+  const delta=d==null?'<small>Đang thu thập lịch sử giá</small>':`<small class="${d>0?'up':d<0?'down':''}">${d>0?'▲':d<0?'▼':'='} ${n(Math.abs(d))} đ so với hôm trước</small>`;
+  return `<div class="box gold"><div><small>${esc(last.n)} bán ra, đồng/lượng</small><br><b>${n(last.v)}</b><br>${delta}</div><div class="${d>0?'up':d<0?'down':''}">${svg}</div></div>`
+}
+function card(i){
+  const b=(i.b||[]).length?'<ul>'+i.b.map(x=>`<li>${bold(x)}</li>`).join('')+'</ul>':'';
+  const f=(i.f||[]).map(x=>`<span class="f">${esc(x)}</span>`).join('');
+  return `<a class="c${read.has(i.u)?' r':''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-u="${esc(i.u)}"><div class="tx"><div class="t">${esc(i.t)}</div>${b}${f}<small>${esc(i.s)} · ${ago(i.d)}${i.n>1?` · <b>${i.n} báo đưa tin</b>`:''}</small></div>${i.img?`<img src="${esc(i.img)}" loading="lazy" alt="" onerror="this.remove()">`:''}</a>`
+}
 function show(){
-  const keys=Object.keys(D.topics), list=D.topics[tab], s=list[sec];
-  $('nav').innerHTML=btns(keys.map(k=>short[k]||k),keys.indexOf(tab));
-  $('chips').innerHTML=btns(list.map(x=>x.name),sec);
-  let h=s.sum?`<div class="sum"><small>AI tóm tắt từ tiêu đề</small>${esc(s.sum)}</div>`:'';
-  if(s.name==='Giá vàng'){
-    if(D.gold?.length) h+='<small>Đồng/lượng</small><table><tr><th>Loại</th><th>Mua</th><th>Bán</th></tr>'+D.gold.map(g=>`<tr><td>${esc(g.n)}</td><td>${n(g.mua)}</td><td>${n(g.ban)}</td></tr>`).join('')+'</table>';
-    else h+='<p>Chưa lấy được giá trong nước.</p>';
-    if(D.world) h+=`<p>Thế giới: <b>${n(D.world.usd)} USD/ounce</b><small>Quy đổi khoảng ${n(D.world.vnd)} đồng/lượng, chưa thuế phí</small></p>`;
+  const keys=Object.keys(D.topics);
+  $('nav').innerHTML=btns(['Tổng quan',...keys.map(k=>short[k]||k)],view==='home'?0:keys.indexOf(view)+1);
+  let h='';
+  if(view==='home'){
+    $('chips').innerHTML='';
+    h=goldCard()+'<h2>5 điều cần biết hôm nay</h2>'+(D.digest||[]).map(x=>`<a class="c" href="${esc(x.u)}" target="_blank" rel="noopener"><div class="tx">${bold(x.text)}<br><small>${esc(x.s)}</small></div></a>`).join('');
+    const kw=[...new Set(keys.flatMap(k=>D.topics[k].flatMap(s=>s.kw||[])))].slice(0,12);
+    if(kw.length) h+='<h2>Từ khóa nóng</h2><div class="row kw">'+kw.map(k=>`<span>${esc(k)}</span>`).join('')+'</div>';
+  }else{
+    const s=D.topics[view][sec];
+    $('chips').innerHTML=btns(D.topics[view].map(x=>x.name),sec);
+    if(s.kw?.length) h+='<div class="row kw">'+s.kw.map(k=>`<span>${esc(k)}</span>`).join('')+'</div>';
+    if(s.name==='Giá vàng'){
+      h+=goldCard();
+      if(D.gold?.length) h+='<small>Đồng/lượng</small><table><tr><th>Loại</th><th>Mua</th><th>Bán</th></tr>'+D.gold.map(g=>`<tr><td>${esc(g.n)}</td><td>${n(g.mua)}</td><td>${n(g.ban)}</td></tr>`).join('')+'</table>';
+      if(D.world) h+=`<p>Thế giới: <b>${n(D.world.usd)} USD/ounce</b><br><small>Quy đổi khoảng ${n(D.world.vnd)} đồng/lượng, chưa thuế phí</small></p>`;
+    }
+    h+=s.items.map(card).join('')||'<p>Chưa có tin mới.</p>';
   }
-  h+=s.items.map(i=>`<a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}<small>${esc(i.s)}, ${new Date(i.d).toLocaleDateString('vi-VN')}</small></a>`).join('')||'<p>Chưa có tin mới.</p>';
   $('main').innerHTML=h;
 }
 function load(){
   $('time').textContent='Đang tải…';
-  fetch('data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{
-    D=d; tab=tab||Object.keys(d.topics)[0]; $('time').textContent='Cập nhật '+d.time; show();
-  }).catch(()=>$('time').textContent='Không tải được, kiểm tra mạng');
+  fetch('data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{D=d;$('time').textContent='Cập nhật '+d.time;show()})
+   .catch(()=>$('time').textContent='Không tải được, kiểm tra mạng');
 }
-$('nav').onclick=e=>{const b=e.target.closest('button'); if(b){tab=Object.keys(D.topics)[b.dataset.i]; sec=0; show(); scrollTo(0,0)}};
-$('chips').onclick=e=>{const b=e.target.closest('button'); if(b){sec=+b.dataset.i; show()}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){const i=+b.dataset.i;view=i?Object.keys(D.topics)[i-1]:'home';sec=0;show();scrollTo(0,0)}};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){sec=+b.dataset.i;show()}};
+$('main').onclick=e=>{const a=e.target.closest('a.c');if(a&&a.dataset.u){read.add(a.dataset.u);a.classList.add('r');
+  try{localStorage.read=JSON.stringify([...read].slice(-300))}catch(x){}}};
 $('reload').onclick=load;
 document.onvisibilitychange=()=>document.hidden||load();
 load();
