@@ -1,0 +1,83 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b63ce">
+<title>Học Claude 12 tuần</title>
+<link rel="manifest" href="manifest-learn.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#fff;--fg:#1b1f24;--mute:#69737d;--line:#e8eaed;--chip:#f0f2f5;--box:#eef5ff;--acc:#0b63ce;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12161a;--fg:#e8ecef;--mute:#98a3ad;--line:#272e35;--chip:#232a31;--box:#18283d;--acc:#6aa8ff}}
+body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif;padding:env(safe-area-inset-top) 18px calc(88px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:18px 0 4px}h2{font-size:17px;margin:20px 0 6px}small,.m{color:var(--mute);font-size:13px}
+button{font:inherit;border:0;cursor:pointer}
+.bar{height:8px;background:var(--chip);border-radius:4px;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.box{background:var(--box);border-radius:14px;padding:14px;margin:12px 0}
+.task{font-size:19px;font-weight:700;margin:6px 0 12px}
+.p{background:var(--chip);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-wrap}
+.b{background:var(--acc);color:var(--bg);border-radius:22px;padding:11px 18px;margin:12px 8px 0 0;font-weight:600}
+.g{background:var(--chip);color:var(--fg)}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{font-weight:600;cursor:pointer}
+label{display:flex;gap:10px;padding:6px 0;font-size:15px}.done{color:var(--mute);text-decoration:line-through}
+a{color:var(--acc)}.n{display:block;color:inherit;text-decoration:none;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:18px 4px;font-size:14px;background:none;color:var(--mute)}nav button[aria-current=true]{color:var(--acc);font-weight:700}
+</style></head><body>
+<main id="main"></main><nav id="nav"></nav>
+<script>
+const W=[
+{t:"Viết yêu cầu rõ ràng",p:"Bạn là trợ lý văn phòng của một kỹ sư trạm sạc. Viết lại email dưới đây cho lịch sự, tối đa 5 dòng, nêu rõ việc cần làm và hạn chót:\n[dán email]",k:["Đọc hướng dẫn viết yêu cầu của Anthropic (link ở tab Tài liệu), ghi 3 mẹo hữu ích nhất","Viết lại một email thật theo mẫu: vai trò, bối cảnh, mục tiêu, định dạng đầu ra","Đưa Claude 2 ví dụ mẫu rồi nhờ làm theo cùng kiểu","Nhờ Claude hỏi lại bạn trước khi làm một việc còn mơ hồ","Lưu 3 mẫu yêu cầu tốt nhất vào một file ghi chú"]},
+{t:"Projects và tài liệu",p:"Dựa trên các tài liệu trong Project này, tóm tắt 5 điểm chính và chỉ rõ mỗi điểm lấy từ tài liệu nào.",k:["Tạo một Project cho công việc chính, viết hướng dẫn riêng (giọng văn, thuật ngữ trạm sạc)","Tải lên 2–3 tài liệu tham khảo rồi hỏi đáp dựa trên chúng","Nhờ Claude soạn một báo cáo mẫu từ tài liệu trong Project","Kiểm tra câu trả lời: yêu cầu chỉ ra đoạn tài liệu làm căn cứ","Tạo Project thứ hai cho việc theo dõi tin tức, nghiên cứu"]},
+{t:"Tìm kiếm web và Artifacts",p:"Tìm tin mới nhất về [chủ đề]. Chỉ dùng báo chính thống, nêu nguồn và ngày đăng cho từng ý.",k:["Bật tìm kiếm web, hỏi một tin thị trường xe điện và yêu cầu nêu nguồn","So sánh 2 nguồn tin về cùng một sự kiện, nhờ Claude chỉ ra điểm khác","Nhờ Claude tạo Artifact là một công cụ tính nhỏ (ví dụ tính chi phí sạc)","Chỉnh Artifact đó qua 3 lần yêu cầu sửa","Thử nghiên cứu sâu (nếu tài khoản có) cho một chủ đề thị trường"]},
+{t:"Excel và số liệu",p:"Đây là bảng dữ liệu. 1) Chỉ ra cột có lỗi định dạng. 2) Đề xuất cách làm sạch. 3) Viết công thức Excel tính tổng theo tháng.",k:["Tải một file Excel mẫu (không có dữ liệu mật), nhờ Claude mô tả cấu trúc","Nhờ viết công thức cho một cột, rồi tự kiểm tra tay 3 dòng","Làm sạch dữ liệu: dòng trùng, ngày sai định dạng","Tạo bảng tổng hợp và biểu đồ từ dữ liệu đó","Thử Claude trong Excel nếu có; ghi lại việc nào nhanh hơn làm tay"]},
+{t:"Đọc log và bản vẽ",p:"Đây là log của trạm sạc. Lập dòng thời gian, chỉ ra lỗi đầu tiên và 3 nguyên nhân khả dĩ xếp theo khả năng, nêu dòng log làm căn cứ.",k:["Chọn một đoạn log ngắn đã xóa thông tin nhạy cảm, nhờ giải thích từng dòng","Nhờ lập dòng thời gian sự kiện và tìm lỗi đầu tiên","Tải bản vẽ PDF, nhờ dịch và giải thích sơ đồ đấu dây, rồi đối chiếu thực tế","Tạo mẫu báo cáo lỗi: hiện tượng, nguyên nhân khả dĩ, bước kiểm tra","Lập danh sách thông tin Claude cần thêm để chẩn đoán chính xác hơn"]},
+{t:"Skills và kết nối",p:"Hãy giúp tôi viết một Skill hướng dẫn Claude soạn báo cáo công việc theo đúng mẫu sau: [dán mẫu]",k:["Đọc tài liệu về Skills trên trang docs của Anthropic","Nhờ Claude soạn một Skill cho mẫu báo cáo của bạn","Dùng Skill đó cho một báo cáo thật và so với bản làm tay","Xem có kết nối (connector) nào hợp với công cụ bạn dùng không","Ghi 3 việc lặp lại mỗi tuần để tự động hóa tiếp"]},
+{t:"Giao việc nhiều bước",p:"Mục tiêu: [việc cần làm]. Trước khi làm, hãy nêu kế hoạch từng bước và những việc bạn sẽ hỏi tôi trước khi thực hiện.",k:["Tìm hiểu Claude Cowork và Claude trong Chrome qua tài liệu (kiểm tra gói của bạn có không)","Giao một việc nhiều bước với file trên máy, ví dụ sắp xếp và đổi tên tài liệu","Giao việc tra cứu nhiều trang web và tổng hợp thành bảng","Đặt quy tắc: việc nào Claude tự làm, việc nào phải hỏi bạn trước","Đánh giá: việc nào tin tưởng giao hẳn, việc nào cần kiểm tra lại"]},
+{t:"Python nhập môn",p:"Tôi chưa biết lập trình. Hướng dẫn tôi cài Python trên Windows và chạy script đọc một file Excel, từng bước, giải thích từng dòng code.",k:["Nhờ Claude giải thích Python qua ví dụ đọc một file Excel","Chạy script đầu tiên (Claude hướng dẫn cài đặt từng bước)","Sửa script: đổi tên cột, lọc bớt dòng","Khi gặp lỗi, dán thông báo lỗi cho Claude và học cách đọc lỗi","Viết script gộp nhiều file Excel thành một"]},
+{t:"Claude Code cơ bản",p:"Trong thư mục này, hãy viết script xử lý file [tên file] theo yêu cầu sau: [mô tả]. Giải thích những gì bạn thay đổi.",k:["Cài Claude Code theo tài liệu chính thức","Giao một việc nhỏ: tạo thư mục và script xử lý một file","Đọc phần thay đổi (diff) trước khi chấp nhận","Dùng Git để lưu phiên bản và quay lại khi hỏng","Nhờ Claude Code viết README mô tả cách dùng công cụ"]},
+{t:"Dự án: công cụ phân tích lỗi trạm",p:"Tôi cần công cụ đọc file log trạm sạc/tủ pin và xuất báo cáo lỗi. Đầu vào: [mô tả log]. Đầu ra: bảng lỗi theo loại, số lần, thời điểm.",k:["Mô tả công cụ: đầu vào log, đầu ra báo cáo lỗi","Nhờ Claude Code dựng bản đầu chạy với 1 file log mẫu","Thêm tính năng gom lỗi theo loại và đếm số lần","Xuất báo cáo Excel hoặc Word tự động","Thử trên 3 file log khác nhau, ghi lại chỗ sai để sửa"]},
+{t:"Tự chạy theo lịch",p:"Giải thích từng dòng của file workflow này cho người mới, và chỉ cách đổi giờ chạy: [dán update.yml]",k:["Ôn lại cách web tin tức chạy bằng GitHub Actions","Nhờ Claude giải thích từng dòng file update.yml","Tạo một việc tự chạy hằng ngày cho báo cáo của bạn","Thêm thông báo khi lỗi (ví dụ gửi qua Telegram)","Quản lý khóa API an toàn: dùng Secrets, không dán nơi công khai"]},
+{t:"API và dự án cuối",p:"Viết script Python gọi Claude API để tóm tắt một file văn bản, đọc khóa từ biến môi trường, và giải thích chi phí gọi API.",k:["Đọc tài liệu API, hiểu cách gọi Claude từ chương trình (API tính phí theo lượng dùng)","Nhờ Claude Code viết script nhỏ gọi API tóm tắt một văn bản","Chọn dự án cuối: nối các phần đã làm thành một quy trình","Chạy dự án cuối 3 ngày, ghi thời gian tiết kiệm được","Tự đánh giá và lập kế hoạch cho 3 tháng tiếp theo"]}];
+const T=W.flatMap((w,i)=>w.k.map((k,j)=>({w:i,d:j+1,k})));
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let done=new Set(),tab=0,news=null;
+try{done=new Set(JSON.parse(localStorage.learn||'[]'))}catch(e){}
+const save=()=>{try{localStorage.learn=JSON.stringify([...done])}catch(e){}};
+const pct=()=>Math.round(done.size/T.length*100);
+const prog=()=>`<div class="bar"><i style="width:${pct()}%"></i></div><small>${done.size}/${T.length} bài, ${pct()}%</small>`;
+function today(){
+  const i=T.findIndex((_,x)=>!done.has(x));
+  let h='<h1>Học Claude 12 tuần</h1>'+prog();
+  if(i<0) return h+'<div class="box"><b>Bạn đã hoàn thành lộ trình.</b><br>Hãy chạy dự án cuối cho việc thật và đo thời gian tiết kiệm được.</div>';
+  const t=T[i],w=W[t.w];
+  h+=`<div class="box"><small>Tuần ${t.w+1}: ${esc(w.t)} · bài ${t.d}/5</small><div class="task">${esc(t.k)}</div>
+  <small>Mẫu yêu cầu của tuần này, sửa lại cho đúng việc của bạn:</small><div class="p" id="pr">${esc(w.p)}</div>
+  <button class="b" data-a="ok" data-i="${i}">Hoàn thành</button><button class="b g" data-a="cp">Sao chép mẫu</button></div>
+  <p class="m">Mỗi bài khoảng 30–45 phút. Không dán dữ liệu mật của công ty vào Claude nếu chưa được phép.</p>`;
+  return h;
+}
+function road(){
+  return '<h1>Lộ trình</h1>'+prog()+W.map((w,wi)=>{const ids=T.map((t,i)=>t.w===wi?i:-1).filter(i=>i>=0),n=ids.filter(i=>done.has(i)).length;
+    return `<details${n<5&&(wi===0||W[wi-1].k.every((_,j)=>done.has((wi-1)*5+j)))?' open':''}><summary>Tuần ${wi+1}: ${esc(w.t)} (${n}/5)</summary>${ids.map(i=>`<label class="${done.has(i)?'done':''}"><input type="checkbox" data-a="tg" data-i="${i}"${done.has(i)?' checked':''}>${esc(T[i].k)}</label>`).join('')}</details>`}).join('');
+}
+function docs(){
+  let h='<h1>Tài liệu và tin</h1><h2>Tài liệu chính thức</h2>';
+  for(const [n,u] of [["Hướng dẫn viết yêu cầu (prompt)","https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview"],["Tài liệu cho nhà phát triển","https://docs.claude.com"],["Trung tâm trợ giúp Claude","https://support.claude.com"],["Tin từ Anthropic","https://www.anthropic.com/news"]])
+    h+=`<a class="n" href="${u}" target="_blank" rel="noopener">${n}</a>`;
+  h+='<h2>Tin AI hôm nay</h2>';
+  if(news===null) h+='<p class="m">Đang tải…</p>';
+  else if(!news.length) h+='<p class="m">Chưa tải được tin. Mở lại sau.</p>';
+  else h+=news.map(i=>`<a class="n" href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}<br><small>${esc(i.s)}</small></a>`).join('');
+  return h;
+}
+function show(){
+  $('main').innerHTML=[today,road,docs][tab]();
+  $('nav').innerHTML=['Hôm nay','Lộ trình','Tài liệu'].map((t,i)=>`<button data-t="${i}" aria-current="${i===tab}">${t}</button>`).join('');
+}
+document.onclick=e=>{const b=e.target.closest('[data-a],[data-t]');if(!b)return;
+  if(b.dataset.t!==undefined){tab=+b.dataset.t;show();scrollTo(0,0);return}
+  const i=+b.dataset.i,a=b.dataset.a;
+  if(a==='ok'){done.add(i);save();show()}
+  if(a==='tg'){done.has(i)?done.delete(i):done.add(i);save();const o=[...document.querySelectorAll('details')].map(d=>d.open);show();document.querySelectorAll('details').forEach((d,k)=>d.open=o[k])}
+  if(a==='cp'){navigator.clipboard?.writeText($('pr').textContent);b.textContent='Đã chép'}};
+fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{news=(Object.values(d.topics).flat().find(s=>s.name==='AI')||{items:[]}).items;if(tab===2)show()}).catch(()=>{news=[];if(tab===2)show()});
+show();
+</script></body></html>
