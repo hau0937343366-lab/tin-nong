@@ -13,7 +13,7 @@ jobs:
       - run: python3 build.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - run: mkdir site && cp index.html data.json manifest.json icon.png site/
+      - run: mkdir site && cp index.html learn.html data.json manifest.json manifest-learn.json icon.png site/
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}
       - uses: actions/deploy-pages@v4
