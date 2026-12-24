@@ -20,7 +20,10 @@ label{display:flex;gap:10px;padding:6px 0;font-size:15px}.done{color:var(--mute)
 a{color:var(--acc)}.n{display:block;color:inherit;text-decoration:none;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;padding:18px 4px;font-size:14px;background:none;color:var(--mute)}nav button[aria-current=true]{color:var(--acc);font-weight:700}
-</style></head><body>
+ol{margin:6px 0 10px;padding-left:22px}li{margin:4px 0}h3{font-size:14px;margin:14px 0 4px;color:var(--acc)}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--fg);min-height:56px}
+.tag{font-size:12px;background:var(--chip);border-radius:8px;padding:1px 7px;margin-left:6px;font-weight:400}.nt{font-size:13px;color:var(--mute);margin:0 0 4px 28px}
+.pay{color:#b3261e}.fr{color:#12805c}@media(prefers-color-scheme:dark){.pay{color:#ff8a80}.fr{color:#4cc79b}}.it b{color:var(--acc)}.it p{margin:6px 0}</style></head><body>
 <main id="main"></main><nav id="nav"></nav>
 <script>
 const W=[
@@ -38,46 +41,99 @@ const W=[
 {t:"API và dự án cuối",p:"Viết script Python gọi Claude API để tóm tắt một file văn bản, đọc khóa từ biến môi trường, và giải thích chi phí gọi API.",k:["Đọc tài liệu API, hiểu cách gọi Claude từ chương trình (API tính phí theo lượng dùng)","Nhờ Claude Code viết script nhỏ gọi API tóm tắt một văn bản","Chọn dự án cuối: nối các phần đã làm thành một quy trình","Chạy dự án cuối 3 ngày, ghi thời gian tiết kiệm được","Tự đánh giá và lập kế hoạch cho 3 tháng tiếp theo"]}];
 const T=W.flatMap((w,i)=>w.k.map((k,j)=>({w:i,d:j+1,k})));
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-let done=new Set(),tab=0,news=null;
+let done=new Set(),tab=0,intro=true;
+try{intro=!localStorage.l0}catch(e){}
 try{done=new Set(JSON.parse(localStorage.learn||'[]'))}catch(e){}
 const save=()=>{try{localStorage.learn=JSON.stringify([...done])}catch(e){}};
 const pct=()=>Math.round(done.size/T.length*100);
 const prog=()=>`<div class="bar"><i style="width:${pct()}%"></i></div><small>${done.size}/${T.length} bài, ${pct()}%</small>`;
+
+const DET=[
+{k:"Viết lại một email thật theo công thức 4 phần",g:"Biết cấu trúc yêu cầu: vai trò, bối cảnh, việc cần làm, định dạng.",s:["Chọn 1 email bạn sắp gửi (xóa tên và thông tin nhạy cảm)","Mở Claude, dán mẫu bên dưới và thay phần trong ngoặc []","So sánh bản Claude viết với bản bạn định gửi","Yêu cầu sửa đúng 1 lần, ví dụ: ngắn hơn hoặc trang trọng hơn"],p:"Bạn là trợ lý văn phòng của một kỹ sư trạm sạc.\nBối cảnh: [người nhận là ai, vì sao gửi]\nViệc cần làm: viết email nêu rõ [việc cần họ làm] và hạn chót [ngày].\nĐịnh dạng: tối đa 5 dòng, lịch sự, có tiêu đề.\nNội dung gốc: [dán nháp]",ok:"Có email dùng được, sửa không quá 2 lần."},
+{k:"Cho Claude ví dụ mẫu để viết đúng giọng",g:"Hiểu vì sao đưa ví dụ giúp Claude làm đúng kiểu bạn muốn.",s:["Tìm 2 email hoặc báo cáo cũ bạn thấy viết tốt","Dán cả hai vào mẫu bên dưới, mỗi ví dụ trong một cặp thẻ riêng","Nhờ viết văn bản mới cùng phong cách","Hỏi thêm: bạn nhận ra phong cách này có đặc điểm gì?"],p:"Dưới đây là 2 ví dụ về phong cách tôi muốn:\n<vi_du_1>[dán]</vi_du_1>\n<vi_du_2>[dán]</vi_du_2>\nHãy viết [loại văn bản] về [chủ đề] theo cùng phong cách.",ok:"Bản mới có giọng văn giống 2 ví dụ."},
+{k:"Nói rõ mục đích để Claude làm đúng ý",g:"Thấy khác biệt giữa yêu cầu cộc lốc và yêu cầu có mục đích.",s:["Lấy một yêu cầu cộc lốc của bạn, ví dụ: tóm tắt tài liệu này","Chạy thử và lưu kết quả","Viết lại có thêm: dùng để làm gì, ai đọc, đọc trong bao lâu","So sánh hai kết quả"],p:"Tôi cần tóm tắt tài liệu này để [mục đích]. Người đọc là [ai], chỉ có [x] phút. Tóm tắt tối đa [n] gạch đầu dòng, ưu tiên [điều quan trọng nhất].\n[dán tài liệu]",ok:"Bạn chỉ ra được bản nào tốt hơn và vì sao."},
+{k:"Để Claude hỏi lại trước khi làm",g:"Biết cách xử lý việc còn mơ hồ.",s:["Chọn một việc chưa rõ, ví dụ: soạn kế hoạch bảo trì trạm sạc","Dán mẫu bên dưới","Trả lời các câu Claude hỏi","Xem kết quả sau khi trả lời"],p:"Tôi muốn [việc còn mơ hồ]. Trước khi làm, hãy hỏi tôi tối đa 5 câu để hiểu rõ mục tiêu, rồi mới bắt đầu.",ok:"Kết quả sát nhu cầu hơn lần hỏi thẳng."},
+{k:"Lập kho 3 mẫu yêu cầu của riêng bạn",g:"Biến những yêu cầu tốt thành mẫu dùng lại được.",s:["Chọn 3 yêu cầu hay nhất tuần này","Nhờ Claude đổi chúng thành mẫu có chỗ trống [ ]","Dán 3 mẫu vào ô ghi chú bên dưới"],p:"Hãy giúp tôi biến yêu cầu sau thành một mẫu dùng lại được, có chỗ trống [ ] cho phần thay đổi:\n[dán yêu cầu đã dùng tốt]",ok:"Có 3 mẫu để tuần sau dùng lại."},
+{k:"Tạo Project cho công việc chính",g:"Có một không gian làm việc riêng, Claude nhớ bối cảnh công việc của bạn.",s:["Vào claude.ai, bấm Projects ở cột trái, chọn New Project","Đặt tên cụ thể, ví dụ: Trạm sạc - báo cáo hằng tuần","Bấm Set project instructions, dán mẫu bên dưới và sửa lại","Lưu"],p:"Tôi là kỹ sư trạm sạc xe điện ở Việt Nam. Luôn trả lời bằng tiếng Việt, ngắn gọn, giữ nguyên thuật ngữ tiếng Anh (OCPP, SECC...). Khi chưa chắc chắn, nói rõ chỗ chưa chắc thay vì đoán.",ok:"Project có tên và hướng dẫn riêng. Gói miễn phí được tạo tối đa 5 Project."},
+{k:"Tải tài liệu vào Project",g:"Để Claude trả lời dựa trên tài liệu của bạn.",s:["Chọn 2–3 tài liệu hay dùng (quy trình, mẫu báo cáo), không đưa tài liệu mật nếu chưa được phép","Đặt tên file rõ nghĩa rồi tải vào phần kiến thức (knowledge) của Project","Hỏi một câu mà đáp án có trong tài liệu"],p:"Dựa trên các tài liệu trong Project, trả lời: [câu hỏi]. Trích rõ đoạn tài liệu bạn dùng làm căn cứ.",ok:"Claude trả lời đúng và chỉ ra được đoạn căn cứ."},
+{k:"Soạn báo cáo theo mẫu từ tài liệu",g:"Biến dữ liệu thô thành báo cáo đúng mẫu.",s:["Dán dữ liệu tuần này đã ẩn thông tin nhạy cảm","Chạy mẫu bên dưới","Sửa 1 lần cho đúng ý","Lưu bản tốt vào Project để lần sau làm mẫu"],p:"Dựa trên tài liệu trong Project, soạn báo cáo gồm: 1) Tóm tắt 3 dòng 2) Vấn đề 3) Đề xuất. Dữ liệu tuần này:\n[dán]",ok:"Có báo cáo dùng được và đã lưu làm mẫu."},
+{k:"Kiểm tra câu trả lời của Claude",g:"Claude có thể sai. Học cách bắt Claude chứng minh bằng tài liệu.",s:["Hỏi một câu có số liệu cụ thể trong tài liệu","Yêu cầu trích nguyên văn đoạn căn cứ","Đối chiếu với tài liệu gốc","Ghi lại nếu có sai lệch"],p:"Trước khi trả lời, hãy trích nguyên văn các đoạn liên quan trong tài liệu, rồi mới kết luận dựa trên các đoạn đó.",ok:"Bạn tự đối chiếu được ít nhất 1 câu trả lời."},
+{k:"Mở Project thứ hai cho nghiên cứu thị trường",g:"Tách công việc để Claude không lẫn bối cảnh.",s:["Tạo Project: Nghiên cứu thị trường xe điện","Dán hướng dẫn bên dưới","Hỏi thử một câu","Lưu ý: các chat trong cùng Project không tự chia sẻ nội dung cho nhau, muốn dùng lâu dài hãy thêm vào kiến thức"],p:"Bạn là trợ lý nghiên cứu thị trường xe điện Việt Nam. Chỉ dùng nguồn chính thống, nêu tên nguồn và ngày đăng, nói rõ điều chưa kiểm chứng.",ok:"Có 2 Project với hướng dẫn khác nhau."},
+{k:"Bật tìm kiếm web và hỏi có nguồn",g:"Lấy tin mới kèm nguồn kiểm chứng được.",s:["Bật tìm kiếm web trong ô chat (nếu có)","Hỏi một tin thị trường xe điện mới","Mở 2 link nguồn Claude đưa ra","Kiểm tra tin có đúng như Claude tóm tắt không"],p:"Tìm tin mới nhất về [chủ đề]. Chỉ dùng báo chính thống, nêu tên nguồn và ngày đăng cho từng ý.",ok:"Bạn mở và đối chiếu được ít nhất 2 nguồn."},
+{k:"So sánh hai nguồn tin về một sự kiện",g:"Phát hiện chỗ nguồn tin khác nhau.",s:["Chọn một sự kiện mới trong ngành","Dán mẫu bên dưới","Mở bài gốc kiểm tra một chi tiết khác biệt"],p:"So sánh cách 2 báo đưa tin về [sự kiện]: điểm giống, điểm khác, chi tiết nào chỉ một báo nêu.",ok:"Bạn chỉ ra được ít nhất 1 điểm khác nhau."},
+{k:"Tạo Artifact: công cụ tính chi phí sạc",g:"Biến một ý tưởng thành công cụ dùng được ngay trong chat.",s:["Dán mẫu bên dưới","Thử nhập số và kiểm tra kết quả bằng máy tính","Nếu sai, mô tả lỗi cho Claude sửa"],p:"Tạo công cụ tính chi phí sạc xe điện: nhập công suất sạc (kW), thời gian (giờ), giá điện (đồng/kWh), hiển thị tổng tiền. Giao diện đơn giản, tiếng Việt.",ok:"Công cụ tính đúng với 2 phép thử của bạn."},
+{k:"Chỉnh Artifact qua 3 lần yêu cầu",g:"Học cách cải tiến từng bước nhỏ.",s:["Lần 1: thêm ô chọn loại sạc AC hoặc DC","Lần 2: đổi cỡ chữ lớn hơn, màu dễ nhìn","Lần 3: thêm nút xóa dữ liệu nhập"],p:"Hãy chỉnh công cụ trên: [một yêu cầu nhỏ]. Giữ nguyên các phần còn lại.",ok:"Công cụ có đủ 3 thay đổi."},
+{k:"Nghiên cứu một chủ đề thị trường có nguồn",g:"Làm một bản nghiên cứu nhỏ có thể kiểm chứng.",s:["Thử chế độ nghiên cứu sâu nếu tài khoản có, nếu không thì dùng tìm kiếm web","Yêu cầu bảng có cột nguồn và ngày","Kiểm tra ngẫu nhiên 3 dòng"],p:"Nghiên cứu [chủ đề] tại Việt Nam trong 12 tháng qua. Lập bảng: sự kiện, ngày, nguồn. Kết thúc bằng 3 nhận định kèm mức độ chắc chắn của từng nhận định.",ok:"Cả 3 dòng bạn kiểm tra đều khớp nguồn."}];
+T.forEach((t,i)=>{if(DET[i])Object.assign(t,DET[i])});
+const G=[
+{n:"Viết yêu cầu (prompt) hiệu quả",v:1,u:"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",b:["Rõ ràng và trực tiếp: hãy coi Claude như nhân viên mới giỏi nhưng chưa biết quy trình của bạn.","Phép thử: đưa yêu cầu cho một đồng nghiệp không biết việc này, nếu họ thấy rối thì Claude cũng sẽ rối.","Nêu rõ định dạng và giới hạn đầu ra mong muốn.","Giải thích lý do đằng sau yêu cầu, Claude sẽ hiểu mục tiêu tốt hơn.","Ví dụ là cách đáng tin để định hình giọng và cấu trúc. Nên đưa vài ví dụ sát thực tế, đa dạng, đặt trong thẻ riêng.","Dùng thẻ như <tai_lieu> để tách tài liệu khỏi chỉ dẫn. Một câu giao vai trò cũng đã có tác dụng.","Với tài liệu dài: yêu cầu Claude trích các đoạn liên quan trước rồi mới làm."]},
+{n:"Projects: không gian làm việc riêng",v:1,u:"https://support.claude.com/en/articles/9517075-what-are-projects",b:["Project gom hướng dẫn, tài liệu và lịch sử chat của một mảng công việc vào một chỗ.","Hướng dẫn nên có: bối cảnh công việc, giọng văn, yêu cầu và ràng buộc.","Tài liệu tải lên được dùng lại cho mọi chat trong Project. Nên đặt tên file rõ nghĩa.","Các chat trong cùng Project không tự chia sẻ nội dung cho nhau, trừ khi bạn thêm vào kiến thức.","Tài khoản miễn phí tạo được tối đa 5 Project. Gói trả phí có chế độ mở rộng dung lượng kiến thức (RAG).","Xóa Project là vĩnh viễn, nếu còn cần hãy lưu trữ (archive) thay vì xóa."]},
+{n:"Skills: dạy Claude quy trình của bạn",v:1,u:"https://support.claude.com/en/articles/12512176",b:["Skill là thư mục chứa hướng dẫn, và có thể kèm script hoặc tài nguyên, mà Claude nạp khi cần.","Claude tự xem các Skill có sẵn và dùng cái phù hợp với việc bạn giao.","Anthropic có sẵn Skill tạo file Excel, Word, PowerPoint, PDF.","Skill riêng viết bằng Markdown, loại đơn giản không cần biết lập trình.","Khác với hướng dẫn cá nhân (áp dụng cho mọi chat), Skill chỉ nạp khi liên quan nên hợp với quy trình chuyên biệt.","Khác với MCP: MCP cho Claude quyền dùng dịch vụ bên ngoài, còn Skill dạy cách làm việc. Hai thứ dùng chung được."]},
+{n:"Claude Code: giao việc lập trình",v:1,u:"https://code.claude.com/docs/en/overview",b:["Claude Code chạy trong terminal, ứng dụng máy tính, VS Code hoặc trình duyệt (claude.ai/code).","Cần gói Pro, Max, Ultra, Team, Enterprise hoặc tài khoản Console. Gói miễn phí của claude.ai không có Claude Code.","Hỗ trợ Windows 10 trở lên, macOS 13 trở lên, nhiều bản Linux. Máy cần tối thiểu 4 GB RAM.","Sau khi cài, lệnh claude doctor kiểm tra tình trạng cài đặt.","Muốn tránh terminal: dùng ứng dụng Claude Desktop, tab Code (cũng cần gói trả phí)."]},
+{n:"Artifacts: tạo công cụ ngay trong chat",v:0,u:"https://support.claude.com",b:["Artifact là sản phẩm Claude tạo ra ở khung riêng cạnh cuộc chat: tài liệu, trang web, công cụ tính nhỏ.","Bạn chỉnh dần bằng cách yêu cầu sửa từng điểm nhỏ.","Luôn tự thử với số liệu bạn biết đáp án trước khi tin.","Mục này mình tóm tắt từ hiểu biết chung, chưa đối chiếu từng trang tài liệu."]},
+{n:"An toàn khi dùng Claude cho công việc",v:0,u:"https://support.claude.com",b:["Không dán mật khẩu, khóa API, số căn cước hoặc dữ liệu mật của công ty khi chưa được phép.","Với tin tức và số liệu, yêu cầu nêu nguồn rồi tự mở đối chiếu.","Khóa API cất ở nơi bảo mật (ví dụ GitHub Secrets), không dán vào file công khai.","Việc ảnh hưởng thiết bị thật như trạm sạc, tủ pin: Claude chỉ gợi ý, kỹ sư kiểm tra thực tế mới quyết định.","Đây là khuyến nghị của mình, không trích từ một trang tài liệu cụ thể."]}];
+const notes=(()=>{try{return JSON.parse(localStorage.notes||'{}')}catch(e){return{}}})();
+
+
+const I0=[
+{n:"Tạo mới",p:"Free",v:1,a:"Mở một cuộc trò chuyện mới. Ở mục này còn có mẫu (template) để bắt đầu nhanh.",w:"Mỗi việc một chat mới để Claude không lẫn bối cảnh. Ví dụ: một chat soạn email, một chat đọc log trạm sạc.",f:"Hỏi món ăn tối từ nguyên liệu đang có, nhờ gợi ý quà sinh nhật, luyện nói tiếng Anh.",t:"Bấm Tạo mới và gõ: Gợi ý 3 món ăn tối nấu trong 20 phút từ trứng và cà chua."},
+{n:"Tìm kiếm",p:"Free",v:1,a:"Tìm lại các chat cũ. Có thể bấm phím tắt Ctrl+K (máy tính).",w:"Tìm lại cuộc trò chuyện hôm trước về cách đọc log SECC, thay vì hỏi lại từ đầu.",f:"Tìm lại danh sách địa điểm du lịch Claude từng gợi ý.",t:"Bấm Ctrl+K, gõ một từ khóa trong chat cũ của bạn."},
+{n:"Dự án (Projects)",p:"Free, tối đa 5 dự án",v:1,a:"Không gian riêng cho một mảng việc: hướng dẫn riêng, tài liệu đã tải lên và lịch sử chat nằm chung một chỗ.",w:"Dự án 'Trạm sạc - báo cáo tuần' chứa mẫu báo cáo và quy trình, mỗi lần chỉ cần dán số liệu mới. Bạn sẽ làm ở tuần 2.",f:"Dự án 'Kế hoạch du lịch gia đình' lưu lịch trình, ngân sách, ghi chú các lần hỏi.",t:"Mở Dự án, chỉ xem danh sách và nút tạo mới. Tuần 2 mới làm thật."},
+{n:"Thư viện của bạn",p:"Free",v:1,a:"Nơi tìm lại chat và artifact (công cụ, tài liệu Claude đã tạo cho bạn), xếp theo ngày. Có bộ lọc, lưu trữ, xóa nhiều chat cùng lúc, xem các chat bạn đã chia sẻ.",w:"Tìm lại công cụ tính chi phí sạc đã tạo ở tuần 3 mà không cần nhớ nằm trong chat nào.",f:"Tìm lại bài thơ hoặc bảng chi tiêu Claude từng làm giúp.",t:"Mở Thư viện, thử bộ lọc theo loại: chat hoặc artifact."},
+{n:"Code",p:"Cần gói trả phí",v:1,a:"Cửa vào Claude Code trên web (claude.ai/code): giao cho Claude viết và sửa code, chạy lệnh trên dự án. Tài liệu chính thức ghi rõ gói Free của claude.ai không có Claude Code.",w:"Nhờ viết script gộp nhiều file Excel, hay dựng công cụ phân tích log lỗi trạm sạc. Bạn sẽ dùng ở tuần 9–10.",f:"Làm một trò chơi nhỏ hay trang web cá nhân.",t:"Với gói Free: chỉ cần biết mục này tồn tại, chưa cần bấm."},
+{n:"Khám phá (Beta)",p:"Tùy gói",v:1,a:"Nơi tìm plugin, kết nối (connector), skill, tác vụ lên lịch, và các artifact do mọi người tạo bằng Claude để làm bản riêng của bạn. Tác vụ lên lịch chỉ có ở gói trả phí.",w:"Tìm một skill hay công cụ có sẵn cho việc văn phòng trước khi tự làm.",f:"Xem những công cụ, trò chơi người khác làm rồi chỉnh thành bản của mình.",t:"Mở Khám phá, xem 3 artifact bạn thấy thú vị."},
+{n:"Plugin",p:"Tùy gói",v:1,a:"Trang quản lý plugin, skill và kết nối ở một chỗ (trước đây tên là Customize). Plugin là gói gồm skill và kết nối để Claude làm tốt một mảng việc.",w:"Thêm skill soạn báo cáo theo mẫu của bạn, nối Claude với công cụ công việc. Bạn sẽ làm ở tuần 6.",f:"Ít dùng cho giải trí. Chủ yếu phục vụ công việc.",t:"Mở Plugin, xem mục 'Your plugins' và thử lọc theo skill."},
+{n:"Đã ghim",p:"Free",v:1,a:"Chat hoặc ứng dụng bạn ghim sẽ nằm trên cùng thanh bên. Ghim chat: rê chuột vào chat, bấm ··· rồi chọn Pin.",w:"Ghim chat 'mẫu yêu cầu của tôi' để mở nhanh mỗi sáng.",f:"Ghim chat luyện ngoại ngữ đang học dở.",t:"Ghim một chat bất kỳ rồi bỏ ghim."},
+{n:"Đoạn chat và tác vụ",p:"Chưa đối chiếu gói",v:0,a:"Danh sách chat và tác vụ gần đây của bạn. Mục này mình chưa đối chiếu được với tài liệu chính thức, bạn bấm thử để xem chính xác nội dung.",w:"Quay lại chat đang làm dở.",f:"Quay lại cuộc trò chuyện đang hỏi dở.",t:"Bấm vào một chat gần đây."},
+{n:"Khung chat: dấu +, micro, giọng nói",p:"Tùy mục",v:0,a:"Dấu + thường để đính kèm file hoặc ảnh. Micro để đọc chữ bằng giọng. Biểu tượng sóng âm bên cạnh thường là chế độ trò chuyện bằng giọng nói trong ứng dụng. Mục này mình tóm tắt chung, chưa đối chiếu từng nút.",w:"Đính kèm file Excel hoặc bản vẽ PDF để Claude đọc (tuần 4–5).",f:"Vừa nấu ăn vừa hỏi bằng giọng nói.",t:"Bấm dấu +, xem có những lựa chọn gì."},
+{n:"Tên mô hình ở góc dưới (ví dụ Sonnet 5.5 · Trung bình)",p:"Tùy gói",v:0,a:"Cho biết bạn đang dùng mô hình nào. Phần 'Trung bình' mình chưa chắc ý nghĩa chính xác (có thể là mức suy nghĩ). Bấm vào để xem các lựa chọn và mô tả ngay trong app.",w:"Việc khó như phân tích log thì thử chọn mức suy nghĩ cao hơn rồi so sánh.",f:"Câu hỏi đơn giản dùng mức mặc định là đủ.",t:"Bấm vào tên mô hình, đọc mô tả từng lựa chọn."},
+{n:"Chia sẻ, gói Free và Nâng cấp",p:"Free và trả phí",v:1,a:"Nút Chia sẻ ở góc trên bên phải cho chia sẻ chat. Gói Free đủ để làm tuần 1–8 phần lớn. Gói trả phí mở thêm Claude Code, tác vụ lên lịch và dung lượng kiến thức Project lớn hơn.",w:"Chia sẻ một chat phân tích cho đồng nghiệp xem.",f:"Gửi bạn bè một chat gợi ý lịch trình.",t:"Chỉ xem, chưa cần nâng cấp. Quyết định sau tuần 8."}];
+function introView(){
+  const first=!localStorage.l0;
+  return `<h1>Bài 0: Làm quen giao diện Claude</h1><p class="m">Khoảng 20 phút. Mở Claude ở tab bên cạnh, đọc từng mục rồi bấm thử phần "Thử ngay". Giao diện có thể khác đôi chút tùy phiên bản và gói của bạn.</p>`+
+  I0.map(x=>`<details class="it"><summary>${esc(x.n)}<span class="tag ${/trả phí|Cần/.test(x.p)?'pay':/^Free/.test(x.p)?'fr':''}">${esc(x.p)}</span></summary>
+  <p><b>Là gì:</b> ${esc(x.a)}</p><p><b>Việc công việc:</b> ${esc(x.w)}</p><p><b>Đời sống, giải trí:</b> ${esc(x.f)}</p><p><b>Thử ngay:</b> ${esc(x.t)}</p>${x.v?'':'<p class="m">Chưa đối chiếu tài liệu chính thức cho mục này.</p>'}</details>`).join('')+
+  `<div class="box"><b>Đạt khi:</b> bạn đã bấm thử ít nhất 3 mục và nói được Dự án, Thư viện và Code khác nhau thế nào.</div>
+  <button class="b" data-a="d0">${first?'Hoàn thành Bài 0, bắt đầu Tuần 1':'Quay lại bài học'}</button>
+  <p class="m">Nguồn: <a href="https://support.claude.com/en/articles/18694317-get-started-with-the-new-look-in-claude" target="_blank" rel="noopener">hướng dẫn giao diện mới của Claude</a> (tiếng Anh). Mục nào chưa có dấu đối chiếu do mình tóm tắt chung.</p>`;
+}
 function today(){
+  if(intro) return introView();
   const i=T.findIndex((_,x)=>!done.has(x));
   let h='<h1>Học Claude 12 tuần</h1>'+prog();
   if(i<0) return h+'<div class="box"><b>Bạn đã hoàn thành lộ trình.</b><br>Hãy chạy dự án cuối cho việc thật và đo thời gian tiết kiệm được.</div>';
   const t=T[i],w=W[t.w];
-  h+=`<div class="box"><small>Tuần ${t.w+1}: ${esc(w.t)} · bài ${t.d}/5</small><div class="task">${esc(t.k)}</div>
-  <small>Mẫu yêu cầu của tuần này, sửa lại cho đúng việc của bạn:</small><div class="p" id="pr">${esc(w.p)}</div>
+  h+=`<div class="box"><small>Tuần ${t.w+1}: ${esc(w.t)} · bài ${t.d}/5</small><div class="task">${esc(t.k)}</div>`;
+  if(t.g) h+=`<h3>Mục tiêu</h3>${esc(t.g)}`;
+  if(t.s) h+=`<h3>Làm theo</h3><ol>${t.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;
+  else h+='<p class="m">Bài này mới ở dạng khung, sẽ được viết chi tiết sau. Hãy làm theo tiêu đề bài với mẫu bên dưới.</p>';
+  h+=`<h3>Mẫu yêu cầu, sửa lại cho đúng việc của bạn</h3><div class="p" id="pr">${esc(t.p||w.p)}</div>`;
+  if(t.ok) h+=`<h3>Đạt khi</h3>${esc(t.ok)}`;
+  h+=`<h3>Mình học được gì? (không bắt buộc)</h3><textarea id="nt" placeholder="Ghi 1–2 dòng, hoặc dán mẫu hay nhất của bạn"></textarea>
   <button class="b" data-a="ok" data-i="${i}">Hoàn thành</button><button class="b g" data-a="cp">Sao chép mẫu</button></div>
   <p class="m">Mỗi bài khoảng 30–45 phút. Không dán dữ liệu mật của công ty vào Claude nếu chưa được phép.</p>`;
   return h;
 }
 function road(){
   return '<h1>Lộ trình</h1>'+prog()+W.map((w,wi)=>{const ids=T.map((t,i)=>t.w===wi?i:-1).filter(i=>i>=0),n=ids.filter(i=>done.has(i)).length;
-    return `<details${n<5&&(wi===0||W[wi-1].k.every((_,j)=>done.has((wi-1)*5+j)))?' open':''}><summary>Tuần ${wi+1}: ${esc(w.t)} (${n}/5)</summary>${ids.map(i=>`<label class="${done.has(i)?'done':''}"><input type="checkbox" data-a="tg" data-i="${i}"${done.has(i)?' checked':''}>${esc(T[i].k)}</label>`).join('')}</details>`}).join('');
+    const open=n<5&&(wi===0||W[wi-1].k.every((_,j)=>done.has((wi-1)*5+j)));
+    return `<details${open?' open':''}><summary>Tuần ${wi+1}: ${esc(w.t)} (${n}/5)${wi>=8?'<span class="tag">có thể cần gói trả phí</span>':''}</summary>${ids.map(i=>`<label class="${done.has(i)?'done':''}"><input type="checkbox" data-a="tg" data-i="${i}"${done.has(i)?' checked':''}>${esc(T[i].k)}</label>${notes[i]?`<p class="nt">${esc(notes[i])}</p>`:''}`).join('')}</details>`}).join('');
 }
 function docs(){
-  let h='<h1>Tài liệu và tin</h1><h2>Tài liệu chính thức</h2>';
-  for(const [n,u] of [["Hướng dẫn viết yêu cầu (prompt)","https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview"],["Tài liệu cho nhà phát triển","https://docs.claude.com"],["Trung tâm trợ giúp Claude","https://support.claude.com"],["Tin từ Anthropic","https://www.anthropic.com/news"]])
-    h+=`<a class="n" href="${u}" target="_blank" rel="noopener">${n}</a>`;
-  h+='<h2>Tin AI hôm nay</h2>';
-  if(news===null) h+='<p class="m">Đang tải…</p>';
-  else if(!news.length) h+='<p class="m">Chưa tải được tin. Mở lại sau.</p>';
-  else h+=news.map(i=>`<a class="n" href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}<br><small>${esc(i.s)}</small></a>`).join('');
-  return h;
+  return '<h1>Cẩm nang</h1><button class="b g" data-a="i0">Xem lại Bài 0: giao diện Claude</button><p class="m">Tóm tắt tiếng Việt từ tài liệu chính thức. Mục có dấu ✓ đã được đối chiếu với trang gốc, tài liệu có thể thay đổi nên khi cần chắc chắn hãy mở link nguồn.</p>'+
+  G.map(g=>`<details><summary>${esc(g.n)}${g.v?' ✓':''}</summary><ul>${g.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><a href="${g.u}" target="_blank" rel="noopener">Mở trang gốc (tiếng Anh)</a></details>`).join('');
 }
 function show(){
   $('main').innerHTML=[today,road,docs][tab]();
-  $('nav').innerHTML=['Hôm nay','Lộ trình','Tài liệu'].map((t,i)=>`<button data-t="${i}" aria-current="${i===tab}">${t}</button>`).join('');
+  $('nav').innerHTML=['Hôm nay','Lộ trình','Cẩm nang'].map((t,i)=>`<button data-t="${i}" aria-current="${i===tab}">${t}</button>`).join('');
 }
 document.onclick=e=>{const b=e.target.closest('[data-a],[data-t]');if(!b)return;
   if(b.dataset.t!==undefined){tab=+b.dataset.t;show();scrollTo(0,0);return}
   const i=+b.dataset.i,a=b.dataset.a;
-  if(a==='ok'){done.add(i);save();show()}
+  if(a==='d0'){try{localStorage.l0='1'}catch(x){}intro=false;tab=0;show();scrollTo(0,0);return}
+  if(a==='i0'){intro=true;tab=0;show();scrollTo(0,0);return}
+  if(a==='ok'){const v=$('nt').value.trim();if(v){notes[i]=v;try{localStorage.notes=JSON.stringify(notes)}catch(x){}}done.add(i);save();show();scrollTo(0,0)}
   if(a==='tg'){done.has(i)?done.delete(i):done.add(i);save();const o=[...document.querySelectorAll('details')].map(d=>d.open);show();document.querySelectorAll('details').forEach((d,k)=>d.open=o[k])}
   if(a==='cp'){navigator.clipboard?.writeText($('pr').textContent);b.textContent='Đã chép'}};
-fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{news=(Object.values(d.topics).flat().find(s=>s.name==='AI')||{items:[]}).items;if(tab===2)show()}).catch(()=>{news=[];if(tab===2)show()});
 show();
 </script></body></html>
